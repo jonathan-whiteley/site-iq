@@ -1,0 +1,5 @@
+-r react-app/requirements.txt
+numpy>=1.26
+# Match the serverless job runtime (pandas 2.x, no copy-on-write) so view-aliasing bugs show up locally
+pandas>=2.2,<3
+pytest>=8.0

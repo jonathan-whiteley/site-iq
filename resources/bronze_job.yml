@@ -1,0 +1,102 @@
+resources:
+  jobs:
+    bronze_census_ingestion:
+      name: "Site-IQ Bronze - Census, POIs & FreshBowl stores"
+
+      # Inputs: CARTO Spatial Features H3 (Databricks Marketplace), Census API, OSM Overpass.
+      # Store network: generate_freshbowl_stores writes a synthetic FreshBowl network; point
+      # var.stores_table at your own table (location_id, store_name, latitude, longitude,
+      # address, city, state, zip_code, optional annual_sales) to use real stores instead.
+
+      # Queue configuration for serverless cost optimization
+      queue:
+        enabled: true
+
+      # Email notifications (uncomment and set user_email variable to enable)
+      # email_notifications:
+      #   on_failure:
+      #     - "${var.user_email}"
+
+      # Job-level timeout (2 hours)
+      timeout_seconds: 7200
+
+      # Job-level tags
+      tags:
+        Environment: "dev"
+        Layer: "bronze"
+        Pipeline: "census_poi_ingestion"
+
+      # Serverless environment definition
+      environments:
+        - environment_key: "Serverless"
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "pyyaml"
+              - "pygris"
+              - "osmium"  # For OSM PBF parsing
+
+      tasks:
+        # Synthetic FreshBowl store network + customer pins (needs census_states)
+        - task_key: "generate_freshbowl_stores"
+          depends_on:
+            - task_key: "ingest_census"
+          notebook_task:
+            notebook_path: ../transformations/01_bronze/generate_freshbowl_stores.ipynb
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              carto_table: "${var.carto_table}"
+              state_filter: "${var.state_filter}"
+              expansion_state: "${var.expansion_state}"
+              store_count: "${var.store_count}"
+              expansion_state_stores: "${var.expansion_state_stores}"
+              seed: "${var.seed}"
+
+          environment_key: "Serverless"
+          timeout_seconds: 1800
+
+        # Current stores (FreshBowl by default, or var.stores_table)
+        - task_key: "ingest_current_stores"
+          depends_on:
+            - task_key: "generate_freshbowl_stores"
+          notebook_task:
+            notebook_path: ../transformations/01_bronze/ingest_current_stores.ipynb
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              stores_table: "${var.stores_table}"
+
+          environment_key: "Serverless"
+          timeout_seconds: 600
+
+        # Census ingestion (boundaries + demographics)
+        - task_key: "ingest_census"
+          notebook_task:
+            notebook_path: ../transformations/01_bronze/ingest_census.ipynb
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              state_fips: "${var.state_fips}"
+              year: "${var.acs_year}"
+              census_api_key: "${var.census_api_key}"
+              config_path: "${workspace.file_path}/resources/configs/census_variables.yml"
+
+          environment_key: "Serverless"
+          timeout_seconds: 3600
+
+        # POI ingestion (Overpass API - queries OSM for partner/competitor brands)
+        # Only queries expansion_state (MA) since branded POIs are for candidate mapping
+        - task_key: "ingest_pois"
+          notebook_task:
+            notebook_path: ../transformations/01_bronze/ingest_pois.ipynb
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              config_path: "${workspace.file_path}/resources/configs/poi_config.yml"
+              expansion_state: "${var.expansion_state}"
+
+          environment_key: "Serverless"
+          timeout_seconds: 300
+
+      max_concurrent_runs: 1

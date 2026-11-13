@@ -1,0 +1,113 @@
+bundle:
+  name: site-iq
+
+include:
+  - resources/*.yml
+
+# Sync configuration files to workspace
+sync:
+  include:
+    - "resources/configs/*.yml"
+
+variables:
+  # ============================================================================
+  # Where Site-IQ lives
+  # ============================================================================
+  catalog:
+    description: "Unity Catalog catalog for the Site-IQ schemas"
+    default: "main"
+  bronze_schema:
+    description: "Bronze schema for raw ingested data"
+    default: "site_iq_bronze"
+  silver_schema:
+    description: "Silver schema for cleaned features"
+    default: "site_iq_silver"
+  gold_schema:
+    description: "Gold schema for predictions and app tables"
+    default: "site_iq_gold"
+  warehouse_id:
+    description: "Pro or Serverless SQL warehouse for the app and the Genie space"
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+
+  # ============================================================================
+  # Data sources
+  # ============================================================================
+  carto_table:
+    description: "CARTO Spatial Features USA H3 res 8 table (install the listing from Databricks Marketplace)"
+    default: "carto_spatial_features_usa_h3_res_8.carto.derived_spatialfeatures_usa_h3res8_v1_yearly_v4"
+  stores_table:
+    description: "Your stores table (location_id, store_name, latitude, longitude, address, city, state, zip_code, optional annual_sales). Empty = the synthetic FreshBowl network."
+    default: ""
+  census_api_key:
+    description: "US Census API key. Leave empty to read secret site_iq/census_api_key."
+    default: ""
+
+  # ============================================================================
+  # FreshBowl synthetic network
+  # ============================================================================
+  store_count:
+    description: "FreshBowl stores to generate across state_filter"
+    default: "400"
+  expansion_state_stores:
+    description: "FreshBowl stores in the expansion state (fewer leaves whitespace to find)"
+    default: "20"
+  seed:
+    description: "Random seed for the synthetic network"
+    default: "42"
+
+  # ============================================================================
+  # Geography
+  # ============================================================================
+  state_filter:
+    description: "Comma-separated state abbreviations for H3 features and the store network"
+    default: "MA,MI,VA,NY,WA,MD,NJ"
+  expansion_state:
+    description: "Target state for expansion candidates (must be in state_filter)"
+    default: "MA"
+  state_fips:
+    description: "State FIPS code for Census block group downloads (25 = MA); match expansion_state"
+    default: "25"
+  valhalla_url:
+    description: "Valhalla routing API URL for drive-time isochrones"
+    default: "https://valhalla1.openstreetmap.de"
+
+  # ============================================================================
+  # App and pipeline
+  # ============================================================================
+  agent_endpoint:
+    description: "Agent Bricks Supervisor serving endpoint for the chat panel. \"none\" = chat shows setup steps."
+    default: "none"
+  user_email:
+    description: "Email address for job failure notifications"
+    default: ""
+  acs_year:
+    description: "ACS 5-Year survey ending year"
+    default: "2023"
+
+targets:
+  # Jonathan's demo workspace. Production mode keeps the app name exactly "site-iq".
+  dev:
+    default: true
+    mode: production
+    workspace:
+      host: https://fe-vm-jdub-vm-serverless.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: jdub_demo
+      agent_endpoint: mas-89cd9dea-endpoint
+    resources:
+      apps:
+        site_iq:
+          resources:
+            - name: agent-endpoint
+              description: "Site-IQ Analyst Supervisor"
+              serving_endpoint:
+                name: mas-89cd9dea-endpoint
+                permission: CAN_QUERY
+
+  # Template for any other workspace: databricks bundle deploy -t prod --profile <yours>
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

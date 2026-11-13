@@ -1,0 +1,37 @@
+resources:
+  apps:
+    site_iq:
+      name: "site-iq"
+      description: "Site-IQ: AI site selection for retail expansion"
+      source_code_path: ../react-app
+      config:
+        command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+        env:
+          - name: DATABRICKS_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: DATABRICKS_CATALOG
+            value: "${var.catalog}"
+          - name: DATABRICKS_BRONZE_SCHEMA
+            value: "${var.bronze_schema}"
+          - name: DATABRICKS_SILVER_SCHEMA
+            value: "${var.silver_schema}"
+          - name: DATABRICKS_GOLD_SCHEMA
+            value: "${var.gold_schema}"
+          - name: DATABRICKS_CUSTOMER_PINS_TABLE
+            value: "${var.catalog}.${var.bronze_schema}.freshbowl_customer_pins"
+          - name: DATABRICKS_AGENT_ENDPOINT
+            value: "${var.agent_endpoint}"
+          - name: CARTO_BASEMAP_KEY
+            value_from: carto-basemap-key
+      resources:
+        - name: sql-warehouse
+          description: "SQL warehouse for Site-IQ queries"
+          sql_warehouse:
+            id: "${var.warehouse_id}"
+            permission: CAN_USE
+        - name: carto-basemap-key
+          description: "CARTO basemap API key (secret site_iq/carto_basemap_key; 'none' = basemap off)"
+          secret:
+            scope: site_iq
+            key: carto_basemap_key
+            permission: READ

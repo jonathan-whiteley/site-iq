@@ -1,0 +1,60 @@
+# Environment variables - NEVER COMMIT
+.env
+.env.*
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Databricks
+.databricks/
+.bundle/
+
+# Data files
+raw_data_do_not_load/
+*.csv
+*.parquet
+*.pbf
+*.shp
+*.shx
+*.dbf
+*.geojson
+
+# Exclude these folders
+references/
+
+# Logs
+*.log
+
+# Temporary
+*.tmp
+/tmp/
+
+# IDE
+.idea/
+.vscode/
+.cursor/
+.mcp.json
+*.swp
+
+scratch/
+exploration/
+.claude/
+claude/
+.ai-dev-kit/
+.superpowers/
+bc_nrf_app/
